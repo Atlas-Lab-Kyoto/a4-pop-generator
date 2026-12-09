@@ -85,6 +85,16 @@ THEMES = {
 }
 
 
+def get_server_api_key() -> str:
+    """サーバー側の Secrets または環境変数からAPIキーを取得する"""
+    try:
+        if "GEMINI_API_KEY" in st.secrets and st.secrets["GEMINI_API_KEY"]:
+            return str(st.secrets["GEMINI_API_KEY"]).strip()
+    except Exception:
+        pass
+    return os.environ.get("GEMINI_API_KEY", "").strip()
+
+
 def generate_pop_with_gemini(
     api_key: str,
     product_name: str,
@@ -142,7 +152,6 @@ def build_a4_html(
     t = THEMES[theme_key]
     tax_included = math.floor(base_price * (1 + tax_rate / 100))
 
-    # XSS対策および改行反映
     e_badge = html.escape(badge)
     e_catch = html.escape(catchcopy)
     e_sub = html.escape(subcopy)
@@ -152,13 +161,10 @@ def build_a4_html(
     e_tip = html.escape(serving_tip)
     e_unit = html.escape(unit_label)
 
-    # 文字数に応じたフォントサイズ自動微調整
-    catch_size = "34px" if len(catchcopy) <= 13 else "28px"
-    name_size = "26px" if len(product_name) <= 18 else "21px"
+    catch_size = "32px" if len(catchcopy) <= 13 else "26px"
+    name_size = "25px" if len(product_name) <= 18 else "20px"
 
-    origin_block = (
-        f'<div class="origin">{e_origin}</div>' if e_origin else ""
-    )
+    origin_block = f'<div class="origin">{e_origin}</div>' if e_origin else ""
 
     return f"""
 <!DOCTYPE html>
@@ -179,24 +185,26 @@ def build_a4_html(
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 20px;
+    padding: 14px;
     font-family: 'Noto Sans JP', sans-serif;
   }}
 
   .toolbar {{
-    width: 210mm;
+    width: 100%;
+    max-width: 560px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 14px;
+    gap: 10px;
+    margin-bottom: 12px;
     background: #ffffff;
-    padding: 10px 16px;
+    padding: 10px 14px;
     border-radius: 8px;
     box-shadow: 0 2px 6px rgba(0,0,0,0.08);
   }}
 
   .toolbar span {{
-    font-size: 13px;
+    font-size: 12px;
     color: #4B5563;
   }}
 
@@ -204,23 +212,25 @@ def build_a4_html(
     background-color: {t["accent"]};
     color: #ffffff;
     border: none;
-    padding: 10px 22px;
-    font-size: 14px;
+    padding: 9px 18px;
+    font-size: 13px;
     font-weight: 700;
     border-radius: 6px;
     cursor: pointer;
+    white-space: nowrap;
   }}
 
   .print-btn:hover {{
     opacity: 0.9;
   }}
 
-  /* A4タテ実寸レイアウト (210mm x 297mm) */
+  /* 画面プレビュー用（枠内に収まるよう調整） */
   .a4-sheet {{
-    width: 210mm;
-    height: 297mm;
+    width: 100%;
+    max-width: 560px;
+    min-height: 790px;
     background-color: {t["bg"]};
-    padding: 14mm;
+    padding: 18px;
     box-shadow: 0 10px 25px rgba(0,0,0,0.15);
     display: flex;
     flex-direction: column;
@@ -228,22 +238,21 @@ def build_a4_html(
 
   .outer-frame {{
     width: 100%;
-    height: 100%;
+    flex: 1;
     border: 3px solid {t["border"]};
-    padding: 4mm;
+    padding: 5px;
     display: flex;
     flex-direction: column;
   }}
 
   .inner-frame {{
     width: 100%;
-    height: 100%;
+    flex: 1;
     border: 1px solid {t["border"]};
-    padding: 12mm 12mm 10mm 12mm;
+    padding: 22px 20px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    position: relative;
   }}
 
   .top-section {{
@@ -254,12 +263,12 @@ def build_a4_html(
     display: inline-block;
     background-color: {t["accent"]};
     color: #FFFFFF;
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.12em;
-    padding: 6px 22px;
+    padding: 5px 18px;
     border-radius: 999px;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
   }}
 
   .catchcopy {{
@@ -268,23 +277,23 @@ def build_a4_html(
     font-weight: 700;
     color: {t["accent"]};
     line-height: 1.4;
-    letter-spacing: 0.04em;
-    margin-bottom: 12px;
-    word-break: keep-all;
+    letter-spacing: 0.03em;
+    margin-bottom: 10px;
+    overflow-wrap: anywhere;
   }}
 
   .subcopy {{
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 500;
     color: {t["subtext"]};
     line-height: 1.6;
   }}
 
   .divider {{
-    width: 60px;
+    width: 54px;
     height: 2px;
     background-color: {t["accent"]};
-    margin: 18px auto;
+    margin: 14px auto;
   }}
 
   .middle-section {{
@@ -296,11 +305,11 @@ def build_a4_html(
 
   .product-header {{
     text-align: center;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
   }}
 
   .origin {{
-    font-size: 14px;
+    font-size: 12px;
     font-weight: 700;
     color: {t["accent"]};
     letter-spacing: 0.08em;
@@ -315,31 +324,30 @@ def build_a4_html(
   }}
 
   .description-box {{
-    font-size: 17.5px;
-    line-height: 1.9;
+    font-size: 15.5px;
+    line-height: 1.85;
     color: {t["text"]};
     text-align: left;
-    padding: 0 4mm;
-    margin-bottom: 20px;
+    padding: 0 6px;
+    margin-bottom: 16px;
   }}
 
   .tip-box {{
     background-color: {t["accent_light"]};
-    border-left: 5px solid {t["accent"]};
-    padding: 14px 18px;
+    border-left: 4px solid {t["accent"]};
+    padding: 12px 14px;
     border-radius: 4px;
   }}
 
   .tip-title {{
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     color: {t["accent"]};
     margin-bottom: 4px;
-    letter-spacing: 0.05em;
   }}
 
   .tip-text {{
-    font-size: 15.5px;
+    font-size: 14px;
     font-weight: 500;
     color: {t["text"]};
     line-height: 1.5;
@@ -347,17 +355,17 @@ def build_a4_html(
 
   .bottom-section {{
     border-top: 2px dashed {t["border"]};
-    padding-top: 14px;
+    padding-top: 12px;
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
   }}
 
   .unit-info {{
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 700;
     color: {t["subtext"]};
-    padding-bottom: 6px;
+    padding-bottom: 4px;
   }}
 
   .price-block {{
@@ -372,32 +380,32 @@ def build_a4_html(
   }}
 
   .price-label {{
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 700;
-    margin-right: 8px;
+    margin-right: 6px;
   }}
 
   .price-number {{
-    font-size: 56px;
+    font-size: 46px;
     font-weight: 700;
     line-height: 1;
     letter-spacing: -0.02em;
   }}
 
   .price-yen {{
-    font-size: 22px;
+    font-size: 18px;
     font-weight: 700;
-    margin-left: 4px;
+    margin-left: 3px;
   }}
 
   .tax-row {{
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 500;
     color: {t["subtext"]};
     margin-top: 4px;
   }}
 
-  /* 印刷時専用スタイル */
+  /* A4タテ印刷時専用スタイル (210mm x 297mm) */
   @page {{
     size: A4 portrait;
     margin: 0;
@@ -415,9 +423,18 @@ def build_a4_html(
       box-shadow: none;
       margin: 0;
       width: 210mm;
+      max-width: 210mm;
       height: 297mm;
+      min-height: 297mm;
+      padding: 14mm;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
+    }}
+    .outer-frame {{
+      padding: 4mm;
+    }}
+    .inner-frame {{
+      padding: 12mm 12mm 10mm 12mm;
     }}
   }}
 </style>
@@ -425,7 +442,7 @@ def build_a4_html(
 <body>
 
   <div class="toolbar">
-    <span>※ 印刷ダイアログで「倍率：100%（既定）」「余白：なし」を選択すると綺麗に収まります</span>
+    <span>※ 印刷時は「倍率：100%」「余白：なし」を選択してください</span>
     <button class="print-btn" onclick="window.print()">🖨️ A4タテで印刷 / PDF保存</button>
   </div>
 
@@ -480,21 +497,6 @@ def build_a4_html(
 # --- UI構築 ---
 st.title("📄 A4タテ POP自動生成アプリ")
 
-with st.sidebar:
-    st.header("設定")
-    default_key = os.environ.get("GEMINI_API_KEY", "")
-    if not default_key and "GEMINI_API_KEY" in st.secrets:
-        default_key = st.secrets["GEMINI_API_KEY"]
-
-    api_key = st.text_input(
-        "Gemini APIキー",
-        value=default_key,
-        type="password",
-        help="環境変数 GEMINI_API_KEY または st.secrets に設定しておくと入力を省略できます。",
-    )
-    st.caption("使用モデル: `gemini-3-flash-preview`")
-
-# セッション状態の初期化
 if "pop_data" not in st.session_state:
     st.session_state.pop_data = {
         "badge": "スタッフ推",
@@ -545,8 +547,9 @@ with col_input:
         )
 
     if submitted:
+        api_key = get_server_api_key()
         if not api_key:
-            st.error("サイドバーから Gemini APIキー を入力してください。")
+            st.error("サーバー側に GEMINI_API_KEY が設定されていません。Secrets または環境変数を確認してください。")
         elif not product_name.strip():
             st.error("商品名を入力してください。")
         else:
@@ -616,4 +619,4 @@ with col_preview:
         tax_rate=int(tax_rate),
         unit_label=unit_label,
     )
-    components.html(a4_html, height=1180, scrolling=True)
+    components.html(a4_html, height=920, scrolling=True)
