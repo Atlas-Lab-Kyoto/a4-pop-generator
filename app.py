@@ -9,33 +9,25 @@ from pydantic import BaseModel, Field
 import streamlit as st
 import streamlit.components.v1 as components
 
-st.set_page_config(page_title="A4タテ POP自動生成ツール", layout="wide")
+st.set_page_config(page_title="名刺サイズ POP自動生成ツール", layout="wide")
 
 
 # --- Gemini 構造化出力スキーマ ---
-class PopContent(BaseModel):
-    badge: str = Field(
-        description="POP上部の短いラベル（6文字以内。例：季節限定、スタッフ推、定番人気、新入荷）"
-    )
-    catchcopy: str = Field(
-        description="目を引く主見出し（18文字以内。体言止めや自然な語り口で、大げさな表現は避ける）"
-    )
-    subcopy: str = Field(
-        description="主見出しを補う短い一文（28文字以内）"
-    )
-    description: str = Field(
-        description="商品の魅力・製法・味わいを伝える自然な紹介文（90〜130文字程度。改行を1〜2回入れて読みやすくする）"
-    )
-    serving_tip: str = Field(
-        description="おすすめの食べ方・使い方（45文字以内）"
+class CardPopContent(BaseModel):
+    one_liner: str = Field(
+        description=(
+            "名刺サイズPOPに載せる一言コメント（24〜42文字以内）。"
+            "味の特徴・素材・食べ方がパッと伝わる自然な語り口。改行を1回入れて読みやすくしてよい。"
+            "誇大表現や煽り文句（「至福」「絶対買い」など）は避ける。"
+        )
     )
     recommended_theme: Literal["classic", "seasonal", "craft", "warm"] = Field(
         description=(
-            "商品の雰囲気に最も合うデザインテーマ。"
-            "classic=定番・信頼感（深緑×生成り）、"
-            "seasonal=旬・フレッシュ（茜色×白）、"
-            "craft=生産者・職人こだわり（濃紺×和紙風）、"
-            "warm=お惣菜・おやつ・温かみ（焦げ茶×クリーム）"
+            "商品の雰囲気に合う配色テーマ。"
+            "classic=定番・落ち着き（深緑）、"
+            "seasonal=旬・フレッシュ（茜色）、"
+            "craft=こだわり・和風（濃紺）、"
+            "warm=惣菜・おやつ・温かみ（焦げ茶）"
         )
     )
 
@@ -43,44 +35,40 @@ class PopContent(BaseModel):
 # --- デザインテーマ定義 ---
 THEMES = {
     "classic": {
-        "label": "定番・信頼感（深緑 × 生成り）",
+        "label": "深緑（定番・落ち着き）",
         "bg": "#FAF9F5",
         "border": "#2D4A3E",
         "accent": "#2D4A3E",
-        "accent_light": "#E8EFEA",
-        "text": "#222222",
-        "subtext": "#555555",
-        "price_color": "#1E352B",
+        "comment_bg": "#EEF3EF",
+        "text": "#1F2421",
+        "subtext": "#555B57",
     },
     "seasonal": {
-        "label": "季節のおすすめ・旬（茜色 × 白）",
+        "label": "茜色（季節・フレッシュ）",
         "bg": "#FFFFFF",
         "border": "#B84A39",
         "accent": "#B84A39",
-        "accent_light": "#FBECE9",
+        "comment_bg": "#FDF0EE",
         "text": "#222222",
-        "subtext": "#555555",
-        "price_color": "#A33827",
+        "subtext": "#5A5250",
     },
     "craft": {
-        "label": "生産者・こだわり（濃紺 × 白）",
-        "bg": "#F8F9FB",
+        "label": "濃紺（こだわり・和）",
+        "bg": "#F9FAFC",
         "border": "#263859",
         "accent": "#263859",
-        "accent_light": "#E9EDF5",
+        "comment_bg": "#EDF1F7",
         "text": "#1D2430",
         "subtext": "#4E5869",
-        "price_color": "#1B2A4A",
     },
     "warm": {
-        "label": "惣菜・おやつ・温かみ（焦げ茶 × クリーム）",
-        "bg": "#FDF8F0",
+        "label": "焦げ茶（惣菜・おやつ）",
+        "bg": "#FDF9F3",
         "border": "#7A4B2A",
         "accent": "#7A4B2A",
-        "accent_light": "#F4E8D8",
+        "comment_bg": "#F5ECE0",
         "text": "#2B2118",
         "subtext": "#5C4B3B",
-        "price_color": "#693D1E",
     },
 }
 
@@ -95,30 +83,28 @@ def get_server_api_key() -> str:
     return os.environ.get("GEMINI_API_KEY", "").strip()
 
 
-def generate_pop_with_gemini(
+def generate_card_with_gemini(
     api_key: str,
     product_name: str,
     features: str,
-    origin_or_maker: str,
-) -> PopContent:
+) -> CardPopContent:
     client = genai.Client(api_key=api_key)
 
     system_instruction = """
 あなたは地域密着型のこだわりスーパーマーケットの熟練売場担当者です。
-入力された商品情報をもとに、A4縦型POPの文章構成と最適なデザインテーマを作成してください。
+棚に差し込む「名刺サイズ（91mm×55mm）横書きPOP」に載せる【一言コメント】を作成してください。
 
-【文章作成のルール】
-- お客様にそっと語りかけるような、誠実で温かみのある自然な日本語にすること。
-- 誇大表現や安売りチラシのような煽り文句（「至福のひととき」「ワンランク上の」「絶対買い！」「ぜひお試しください」など）は使わないこと。
-- 素材の良さ、作り方、食卓での具体的なシーンが目に浮かぶ表現を優先すること。
-- 文字数制限を厳守し、A4用紙に印刷した際に余白が美しく保たれるボリュームにすること。
+【ルール】
+- 文字数は24〜42文字以内。短く、ひと目で意味が入ってくること。
+- お客様にそっと伝えるような誠実で自然な日本語にすること。
+- 大げさな宣伝文句（「絶品！」「至福の味わい」「大人気！」など）は使わないこと。
+- 「どんな味か」「何が良いか」「どう食べると美味しいか」のどれか1点に絞ること。
 """
 
     prompt = f"""
-以下の商品のPOP文案とデザインテーマを作成してください。
+以下の商品の名刺サイズPOP用「一言コメント」と「配色テーマ」を作成してください。
 
 - 商品名: {product_name}
-- 産地・メーカー名: {origin_or_maker if origin_or_maker else "指定なし"}
 - 商品の特徴・メモ:
 {features}
 """
@@ -129,42 +115,51 @@ def generate_pop_with_gemini(
         config=types.GenerateContentConfig(
             system_instruction=system_instruction,
             response_mime_type="application/json",
-            response_schema=PopContent,
+            response_schema=CardPopContent,
             temperature=0.7,
         ),
     )
     return response.parsed
 
 
-def build_a4_html(
+def build_card_html(
     theme_key: str,
-    badge: str,
-    catchcopy: str,
-    subcopy: str,
     product_name: str,
-    origin_or_maker: str,
-    description: str,
-    serving_tip: str,
+    one_liner: str,
     base_price: int,
     tax_rate: int,
-    unit_label: str,
+    print_count: int,
 ) -> str:
     t = THEMES[theme_key]
     tax_included = math.floor(base_price * (1 + tax_rate / 100))
 
-    e_badge = html.escape(badge)
-    e_catch = html.escape(catchcopy)
-    e_sub = html.escape(subcopy)
     e_name = html.escape(product_name)
-    e_origin = html.escape(origin_or_maker)
-    e_desc = html.escape(description).replace("\n", "<br>")
-    e_tip = html.escape(serving_tip)
-    e_unit = html.escape(unit_label)
+    e_comment = html.escape(one_liner).replace("\n", "<br>")
 
-    catch_size = "32px" if len(catchcopy) <= 13 else "26px"
-    name_size = "25px" if len(product_name) <= 18 else "20px"
+    if len(product_name) <= 13:
+        name_size = "15pt"
+    elif len(product_name) <= 19:
+        name_size = "13pt"
+    else:
+        name_size = "11.5pt"
 
-    origin_block = f'<div class="origin">{e_origin}</div>' if e_origin else ""
+    single_card_markup = f"""
+    <div class="biz-card">
+      <div class="card-top-bar"></div>
+      <div class="card-inner">
+        <div class="product-name" style="font-size: {name_size};">{e_name}</div>
+        <div class="comment-area">{e_comment}</div>
+        <div class="price-area">
+          <span class="price-label">本体</span>
+          <span class="price-main">{base_price:,}</span>
+          <span class="price-yen">円</span>
+          <span class="price-tax">（税込 {tax_included:,}円）</span>
+        </div>
+      </div>
+    </div>
+    """
+
+    sheet_cards = "\n".join([single_card_markup for _ in range(print_count)])
 
     return f"""
 <!DOCTYPE html>
@@ -172,7 +167,7 @@ def build_a4_html(
 <head>
 <meta charset="UTF-8">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@600;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&display=swap');
 
   * {{
     box-sizing: border-box;
@@ -182,38 +177,39 @@ def build_a4_html(
 
   body {{
     background-color: #E5E7EB;
+    font-family: 'Noto Sans JP', sans-serif;
+    padding: 16px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 14px;
-    font-family: 'Noto Sans JP', sans-serif;
   }}
 
   .toolbar {{
     width: 100%;
-    max-width: 560px;
+    max-width: 680px;
+    background: #FFFFFF;
+    padding: 12px 16px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-    background: #ffffff;
-    padding: 10px 14px;
-    border-radius: 8px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    gap: 12px;
+    margin-bottom: 18px;
   }}
 
   .toolbar span {{
-    font-size: 12px;
-    color: #4B5563;
+    font-size: 12.5px;
+    color: #374151;
+    line-height: 1.4;
   }}
 
   .print-btn {{
     background-color: {t["accent"]};
-    color: #ffffff;
+    color: #FFFFFF;
     border: none;
-    padding: 9px 18px;
-    font-size: 13px;
+    padding: 10px 18px;
+    font-size: 13.5px;
     font-weight: 700;
     border-radius: 6px;
     cursor: pointer;
@@ -224,217 +220,138 @@ def build_a4_html(
     opacity: 0.9;
   }}
 
-  /* 画面プレビュー用（枠内に収まるよう調整） */
-  .a4-sheet {{
-    width: 100%;
-    max-width: 560px;
-    min-height: 790px;
+  .preview-label {{
+    font-size: 12px;
+    font-weight: 700;
+    color: #4B5563;
+    margin-bottom: 8px;
+  }}
+
+  /* 画面確認用（実寸の約1.35倍拡大表示） */
+  .screen-preview-wrap {{
+    margin-bottom: 24px;
+    transform: scale(1.35);
+    transform-origin: top center;
+    height: 78mm;
+  }}
+
+  /* 名刺サイズ実寸: 横91mm × 縦55mm */
+  .biz-card {{
+    width: 91mm;
+    height: 55mm;
     background-color: {t["bg"]};
-    padding: 18px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    border: 0.35mm dashed #9CA3AF;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
   }}
 
-  .outer-frame {{
+  .card-top-bar {{
+    height: 3.2mm;
     width: 100%;
-    flex: 1;
-    border: 3px solid {t["border"]};
-    padding: 5px;
-    display: flex;
-    flex-direction: column;
+    background-color: {t["accent"]};
+    flex-shrink: 0;
   }}
 
-  .inner-frame {{
-    width: 100%;
+  .card-inner {{
     flex: 1;
-    border: 1px solid {t["border"]};
-    padding: 22px 20px;
+    padding: 3.2mm 4.5mm 3mm 4.5mm;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-  }}
-
-  .top-section {{
-    text-align: center;
-  }}
-
-  .badge {{
-    display: inline-block;
-    background-color: {t["accent"]};
-    color: #FFFFFF;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    padding: 5px 18px;
-    border-radius: 999px;
-    margin-bottom: 14px;
-  }}
-
-  .catchcopy {{
-    font-family: 'Noto Serif JP', serif;
-    font-size: {catch_size};
-    font-weight: 700;
-    color: {t["accent"]};
-    line-height: 1.4;
-    letter-spacing: 0.03em;
-    margin-bottom: 10px;
-    overflow-wrap: anywhere;
-  }}
-
-  .subcopy {{
-    font-size: 14px;
-    font-weight: 500;
-    color: {t["subtext"]};
-    line-height: 1.6;
-  }}
-
-  .divider {{
-    width: 54px;
-    height: 2px;
-    background-color: {t["accent"]};
-    margin: 14px auto;
-  }}
-
-  .middle-section {{
-    flex-grow: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-  }}
-
-  .product-header {{
-    text-align: center;
-    margin-bottom: 14px;
-  }}
-
-  .origin {{
-    font-size: 12px;
-    font-weight: 700;
-    color: {t["accent"]};
-    letter-spacing: 0.08em;
-    margin-bottom: 4px;
   }}
 
   .product-name {{
-    font-size: {name_size};
     font-weight: 700;
     color: {t["text"]};
-    line-height: 1.35;
+    line-height: 1.25;
+    border-bottom: 0.4mm solid {t["border"]};
+    padding-bottom: 1.6mm;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }}
 
-  .description-box {{
-    font-size: 15.5px;
-    line-height: 1.85;
-    color: {t["text"]};
-    text-align: left;
-    padding: 0 6px;
-    margin-bottom: 16px;
-  }}
-
-  .tip-box {{
-    background-color: {t["accent_light"]};
-    border-left: 4px solid {t["accent"]};
-    padding: 12px 14px;
-    border-radius: 4px;
-  }}
-
-  .tip-title {{
-    font-size: 12px;
-    font-weight: 700;
-    color: {t["accent"]};
-    margin-bottom: 4px;
-  }}
-
-  .tip-text {{
-    font-size: 14px;
+  .comment-area {{
+    background-color: {t["comment_bg"]};
+    border-left: 1mm solid {t["accent"]};
+    padding: 1.8mm 2.6mm;
+    font-size: 9.2pt;
     font-weight: 500;
     color: {t["text"]};
-    line-height: 1.5;
+    line-height: 1.42;
+    border-radius: 0.8mm;
+    margin: 1.5mm 0;
   }}
 
-  .bottom-section {{
-    border-top: 2px dashed {t["border"]};
-    padding-top: 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-  }}
-
-  .unit-info {{
-    font-size: 14px;
-    font-weight: 700;
-    color: {t["subtext"]};
-    padding-bottom: 4px;
-  }}
-
-  .price-block {{
-    text-align: right;
-  }}
-
-  .base-price-row {{
+  .price-area {{
     display: flex;
     align-items: baseline;
     justify-content: flex-end;
-    color: {t["price_color"]};
+    color: {t["accent"]};
+    line-height: 1;
   }}
 
   .price-label {{
-    font-size: 13px;
+    font-size: 8pt;
     font-weight: 700;
-    margin-right: 6px;
+    margin-right: 1.2mm;
+    color: {t["subtext"]};
   }}
 
-  .price-number {{
-    font-size: 46px;
+  .price-main {{
+    font-size: 21pt;
     font-weight: 700;
-    line-height: 1;
     letter-spacing: -0.02em;
   }}
 
   .price-yen {{
-    font-size: 18px;
+    font-size: 10pt;
     font-weight: 700;
-    margin-left: 3px;
+    margin-left: 0.6mm;
   }}
 
-  .tax-row {{
-    font-size: 13px;
+  .price-tax {{
+    font-size: 8pt;
     font-weight: 500;
     color: {t["subtext"]};
-    margin-top: 4px;
+    margin-left: 1.5mm;
   }}
 
-  /* A4タテ印刷時専用スタイル (210mm x 297mm) */
+  .print-sheet {{
+    display: none;
+  }}
+
   @page {{
     size: A4 portrait;
-    margin: 0;
+    margin: 8mm;
   }}
 
   @media print {{
     body {{
       background: none;
       padding: 0;
+      display: block;
     }}
-    .toolbar {{
+    .toolbar,
+    .preview-label,
+    .screen-preview-wrap {{
       display: none !important;
     }}
-    .a4-sheet {{
+    .print-sheet {{
+      display: grid;
+      grid-template-columns: repeat(2, 91mm);
+      grid-auto-rows: 55mm;
+      gap: 0;
+      justify-content: center;
+      align-content: start;
+    }}
+    .biz-card {{
       box-shadow: none;
-      margin: 0;
-      width: 210mm;
-      max-width: 210mm;
-      height: 297mm;
-      min-height: 297mm;
-      padding: 14mm;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
-    }}
-    .outer-frame {{
-      padding: 4mm;
-    }}
-    .inner-frame {{
-      padding: 12mm 12mm 10mm 12mm;
     }}
   }}
 </style>
@@ -442,51 +359,17 @@ def build_a4_html(
 <body>
 
   <div class="toolbar">
-    <span>※ 印刷時は「倍率：100%」「余白：なし」を選択してください</span>
-    <button class="print-btn" onclick="window.print()">🖨️ A4タテで印刷 / PDF保存</button>
+    <span>印刷するとA4用紙に名刺サイズ（91×55mm）が<b>{print_count}枚分</b>並びます。<br>※ 印刷設定の「倍率：100%」を選んでください。</span>
+    <button class="print-btn" onclick="window.print()">🖨️ 名刺サイズPOPを印刷 / PDF</button>
   </div>
 
-  <div class="a4-sheet">
-    <div class="outer-frame">
-      <div class="inner-frame">
-        <div class="top-section">
-          <div class="badge">{e_badge}</div>
-          <div class="catchcopy">{e_catch}</div>
-          <div class="subcopy">{e_sub}</div>
-          <div class="divider"></div>
-        </div>
+  <div class="preview-label">▼ 仕上がりプレビュー（実寸 91mm × 55mm の拡大表示）</div>
+  <div class="screen-preview-wrap">
+    {single_card_markup}
+  </div>
 
-        <div class="middle-section">
-          <div class="product-header">
-            {origin_block}
-            <div class="product-name">{e_name}</div>
-          </div>
-
-          <div class="description-box">
-            {e_desc}
-          </div>
-
-          <div class="tip-box">
-            <div class="tip-title">おすすめの楽しみ方</div>
-            <div class="tip-text">{e_tip}</div>
-          </div>
-        </div>
-
-        <div class="bottom-section">
-          <div class="unit-info">{e_unit}</div>
-          <div class="price-block">
-            <div class="base-price-row">
-              <span class="price-label">本体価格</span>
-              <span class="price-number">{base_price:,}</span>
-              <span class="price-yen">円</span>
-            </div>
-            <div class="tax-row">
-              （税込 {tax_included:,}円 ／ 税率{tax_rate}%）
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+  <div class="print-sheet">
+    {sheet_cards}
   </div>
 
 </body>
@@ -495,19 +378,15 @@ def build_a4_html(
 
 
 # --- UI構築 ---
-st.title("📄 A4タテ POP自動生成アプリ")
+st.title("🏷️ 名刺サイズ POP自動生成（91mm × 55mm 横書き）")
 
-if "pop_data" not in st.session_state:
-    st.session_state.pop_data = {
-        "badge": "スタッフ推",
-        "catchcopy": "素材本来の甘みが広がる、やさしい味わい",
-        "subcopy": "毎日の食卓にそっと寄り添う定番の一品",
-        "description": "余計な添加物を使わず、素材が持つ本来の香りとコクを丁寧に引き出しました。\nひと口食べると、穏やかな旨みがじんわりと広がります。",
-        "serving_tip": "まずはそのまま、温めたバゲットや季節の野菜と合わせて。",
+if "card_data" not in st.session_state:
+    st.session_state.card_data = {
+        "one_liner": "美山の平飼い卵と牛乳だけで丁寧に蒸し上げた、やさしい甘さのプリンです。",
         "theme": "classic",
     }
 
-col_input, col_preview = st.columns([1, 1.35], gap="large")
+col_input, col_preview = st.columns([1, 1.25], gap="large")
 
 with col_input:
     st.subheader("1. 商品情報の入力")
@@ -516,14 +395,10 @@ with col_input:
             "商品名（必須）",
             value="京都・美山平飼い卵の濃厚プリン",
         )
-        origin_or_maker = st.text_input(
-            "産地・メーカー名（任意）",
-            value="京都府南丹市美山町",
-        )
         features = st.text_area(
-            "商品の特徴・メモ（箇条書きや話し言葉でOK）",
-            value="・美山の平飼い卵と牛乳を使用\n・香料や保存料は不使用\n・固すぎずとろけすぎない絶妙な食感\n・ほろ苦いカラメルが大人にも人気",
-            height=120,
+            "商品の特徴・メモ（AIが一言コメントに要約します）",
+            value="・美山の平飼い卵と牛乳を使用\n・香料や保存料は不使用\n・固すぎずとろけすぎない食感",
+            height=100,
         )
 
         p_col1, p_col2, p_col3 = st.columns([1.2, 1, 1])
@@ -536,12 +411,12 @@ with col_input:
                 step=10,
             )
         with p_col2:
-            tax_rate = st.selectbox("消費税率", options=[8, 10], index=0)
+            tax_rate = st.selectbox("税率", options=[8, 10], index=0)
         with p_col3:
-            unit_label = st.text_input("内容量・単位", value="1個（110g）")
+            print_count = st.selectbox("A4印刷枚数", options=[1, 2, 4, 6, 8, 10], index=5)
 
         submitted = st.form_submit_button(
-            "✨ AIでコピーとデザインを自動生成",
+            "✨ AIで一言コメントを作成",
             use_container_width=True,
             type="primary",
         )
@@ -549,74 +424,52 @@ with col_input:
     if submitted:
         api_key = get_server_api_key()
         if not api_key:
-            st.error("サーバー側に GEMINI_API_KEY が設定されていません。Secrets または環境変数を確認してください。")
+            st.error("サーバー側に GEMINI_API_KEY が設定されていません。")
         elif not product_name.strip():
             st.error("商品名を入力してください。")
         else:
-            with st.spinner("Geminiがキャッチコピーとデザイン構成を考えています..."):
+            with st.spinner("一言コメントを作成中..."):
                 try:
-                    result = generate_pop_with_gemini(
+                    result = generate_card_with_gemini(
                         api_key=api_key,
                         product_name=product_name,
                         features=features,
-                        origin_or_maker=origin_or_maker,
                     )
-                    st.session_state.pop_data = {
-                        "badge": result.badge,
-                        "catchcopy": result.catchcopy,
-                        "subcopy": result.subcopy,
-                        "description": result.description,
-                        "serving_tip": result.serving_tip,
+                    st.session_state.card_data = {
+                        "one_liner": result.one_liner,
                         "theme": result.recommended_theme,
                     }
-                    st.success("生成完了！下の編集欄から微調整もできます。")
+                    st.success("生成しました！下の欄でそのまま微調整できます。")
                 except Exception as e:
-                    st.error(f"生成中にエラーが発生しました: {e}")
+                    st.error(f"エラーが発生しました: {e}")
 
     st.divider()
-    st.subheader("2. 仕上がり・デザインの微調整")
-    st.caption("ここを書き換えると右側のA4プレビューに即座に反映されます。")
+    st.subheader("2. 文言・色の微調整")
 
     theme_keys = list(THEMES.keys())
-    current_theme_idx = theme_keys.index(st.session_state.pop_data["theme"])
-
+    current_idx = theme_keys.index(st.session_state.card_data["theme"])
     selected_theme = st.selectbox(
-        "デザインテーマ",
+        "カラーライン",
         options=theme_keys,
-        index=current_theme_idx,
+        index=current_idx,
         format_func=lambda k: THEMES[k]["label"],
     )
-    st.session_state.pop_data["theme"] = selected_theme
+    st.session_state.card_data["theme"] = selected_theme
 
-    st.session_state.pop_data["badge"] = st.text_input(
-        "上部バッジ", value=st.session_state.pop_data["badge"]
-    )
-    st.session_state.pop_data["catchcopy"] = st.text_input(
-        "主見出し（キャッチコピー）", value=st.session_state.pop_data["catchcopy"]
-    )
-    st.session_state.pop_data["subcopy"] = st.text_input(
-        "サブコピー", value=st.session_state.pop_data["subcopy"]
-    )
-    st.session_state.pop_data["description"] = st.text_area(
-        "紹介文", value=st.session_state.pop_data["description"], height=100
-    )
-    st.session_state.pop_data["serving_tip"] = st.text_input(
-        "おすすめの楽しみ方", value=st.session_state.pop_data["serving_tip"]
+    st.session_state.card_data["one_liner"] = st.text_area(
+        "一言コメント（25〜40文字目安・改行も反映されます）",
+        value=st.session_state.card_data["one_liner"],
+        height=80,
     )
 
 with col_preview:
-    st.subheader("3. A4タテ 印刷プレビュー")
-    a4_html = build_a4_html(
-        theme_key=st.session_state.pop_data["theme"],
-        badge=st.session_state.pop_data["badge"],
-        catchcopy=st.session_state.pop_data["catchcopy"],
-        subcopy=st.session_state.pop_data["subcopy"],
+    st.subheader("3. プレビュー・印刷")
+    card_html = build_card_html(
+        theme_key=st.session_state.card_data["theme"],
         product_name=product_name,
-        origin_or_maker=origin_or_maker,
-        description=st.session_state.pop_data["description"],
-        serving_tip=st.session_state.pop_data["serving_tip"],
+        one_liner=st.session_state.card_data["one_liner"],
         base_price=int(base_price),
         tax_rate=int(tax_rate),
-        unit_label=unit_label,
+        print_count=int(print_count),
     )
-    components.html(a4_html, height=920, scrolling=True)
+    components.html(card_html, height=460, scrolling=False)
