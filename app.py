@@ -15,9 +15,9 @@ st.set_page_config(page_title="名刺サイズ POP自動生成ツール", layout
 class CardPopContent(BaseModel):
     one_liner: str = Field(
         description=(
-            "名刺サイズPOPに載せる一言コメント（24〜42文字以内）。"
-            "味の特徴・素材・食べ方がパッと伝わる上品で自然な語り口。改行を1回入れて読みやすくしてよい。"
-            "誇大表現や煽り文句（「至福」「絶対買い」など）は避ける。"
+            "名刺サイズPOPに載せる商品説明文（40〜65文字以内）。"
+            "素材や製法、味わい、食べ方のポイントを少し詳しく、落ち着いた上品な日本語でまとめる。"
+            "読みやすさのため改行を1〜2回入れてよい。誇大表現や煽り文句（「至福」「絶対買い」など）は避ける。"
         )
     )
 
@@ -41,17 +41,17 @@ def generate_card_with_gemini(
 
     system_instruction = """
 あなたは上質な食材を扱うこだわりスーパーマーケットの熟練売場担当者です。
-棚に差し込む「名刺サイズ（91mm×55mm）横書きPOP」に載せる【一言コメント】を作成してください。
+棚に差し込む「名刺サイズ（91mm×55mm）横書きPOP」に載せる【商品説明文】を作成してください。
 
 【ルール】
-- 文字数は24〜42文字以内。短く、静かに魅力が伝わること。
+- 文字数は40〜65文字以内。名刺サイズに収まりつつ、素材やこだわり・食べ方が具体的に伝わるようにすること。
+- 読みやすくなるよう、適度に改行（1〜2回）を入れること。
 - お客様にそっと伝えるような誠実で上品な日本語にすること。
 - 大げさな宣伝文句（「絶品！」「至福の味わい」「大人気！」など）は使わないこと。
-- 「どんな味か」「何が良いか」「どう食べると美味しいか」のどれか1点に絞ること。
 """
 
     prompt = f"""
-以下の商品の名刺サイズPOP用「一言コメント」を作成してください。
+以下の商品の名刺サイズPOP用「商品説明文」を作成してください。
 
 - 商品名: {product_name}
 - 商品の特徴・メモ:
@@ -84,11 +84,14 @@ def build_card_html(
     e_comment = html.escape(one_liner).replace("\n", "<br>")
 
     if len(product_name) <= 13:
-        name_size = "14.5pt"
+        name_size = "14pt"
     elif len(product_name) <= 19:
-        name_size = "12.5pt"
+        name_size = "12pt"
     else:
-        name_size = "11pt"
+        name_size = "10.5pt"
+
+    # 文字数が増えた分、長文でも枠内に収まりやすいサイズ・行間に調整
+    comment_size = "8.1pt" if len(one_liner) > 52 else "8.5pt"
 
     single_card_markup = f"""
     <div class="biz-card">
@@ -96,7 +99,7 @@ def build_card_html(
         <div class="inner-border">
           <div class="product-name" style="font-size: {name_size};">{e_name}</div>
           <div class="divider"></div>
-          <div class="comment-area">{e_comment}</div>
+          <div class="comment-area" style="font-size: {comment_size};">{e_comment}</div>
           <div class="price-area">
             <span class="price-label">本体</span>
             <span class="price-main">{base_price:,}</span>
@@ -191,7 +194,7 @@ def build_card_html(
     height: 55mm;
     background-color: #FFFFFF;
     border: 0.25mm dashed #BDBDBD; /* 切り取り線 */
-    padding: 2.4mm;
+    padding: 2.2mm;
     display: flex;
     overflow: hidden;
     position: relative;
@@ -211,7 +214,7 @@ def build_card_html(
     width: 100%;
     height: 100%;
     border: 0.18mm solid #1A1A1A;
-    padding: 3.2mm 4.6mm 2.8mm 4.6mm;
+    padding: 2.8mm 4.2mm 2.5mm 4.2mm;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -222,7 +225,7 @@ def build_card_html(
     font-weight: 700;
     color: #111111;
     letter-spacing: 0.04em;
-    line-height: 1.25;
+    line-height: 1.22;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -232,19 +235,19 @@ def build_card_html(
     width: 100%;
     height: 0.2mm;
     background-color: #CCCCCC;
-    margin: 1.2mm 0 1.6mm 0;
+    margin: 1mm 0 1.2mm 0;
   }}
 
   .comment-area {{
     font-family: 'Noto Sans JP', sans-serif;
-    font-size: 8.8pt;
     font-weight: 400;
     color: #262626;
-    line-height: 1.5;
-    letter-spacing: 0.02em;
+    line-height: 1.42;
+    letter-spacing: 0.015em;
     flex-grow: 1;
     display: flex;
     align-items: center;
+    overflow: hidden;
   }}
 
   .price-area {{
@@ -266,7 +269,7 @@ def build_card_html(
 
   .price-main {{
     font-family: 'Noto Serif JP', serif;
-    font-size: 20.5pt;
+    font-size: 20pt;
     font-weight: 700;
     letter-spacing: 0.01em;
   }}
@@ -346,7 +349,10 @@ def build_card_html(
 st.title("🏷️ 名刺サイズ POP自動生成（白黒・91mm × 55mm）")
 
 if "one_liner" not in st.session_state:
-    st.session_state.one_liner = "美山の平飼い卵と牛乳だけで丁寧に蒸し上げた、やさしい甘さのプリンです。"
+    st.session_state.one_liner = (
+        "美山の平飼い卵と牛乳だけで丁寧に蒸し上げました。\n"
+        "香料・保存料不使用で、やさしい甘さと滑らかな口当たりです。"
+    )
 
 col_input, col_preview = st.columns([1, 1.25], gap="large")
 
@@ -358,9 +364,9 @@ with col_input:
             value="京都・美山平飼い卵の濃厚プリン",
         )
         features = st.text_area(
-            "商品の特徴・メモ（AIが一言コメントに要約します）",
-            value="・美山の平飼い卵と牛乳を使用\n・香料や保存料は不使用\n・固すぎずとろけすぎない食感",
-            height=100,
+            "商品の特徴・メモ（AIが商品説明文にまとめます）",
+            value="・美山の平飼い卵と牛乳を使用\n・香料や保存料は不使用\n・固すぎずとろけすぎない食感\n・ほろ苦いカラメルが大人にも人気",
+            height=105,
         )
 
         p_col1, p_col2, p_col3 = st.columns([1.2, 1, 1])
@@ -378,7 +384,7 @@ with col_input:
             print_count = st.selectbox("A4印刷枚数", options=[1, 2, 4, 6, 8, 10], index=5)
 
         submitted = st.form_submit_button(
-            "✨ AIで一言コメントを作成",
+            "✨ AIで商品説明文を作成",
             use_container_width=True,
             type="primary",
         )
@@ -390,7 +396,7 @@ with col_input:
         elif not product_name.strip():
             st.error("商品名を入力してください。")
         else:
-            with st.spinner("一言コメントを作成中..."):
+            with st.spinner("商品説明文を作成中..."):
                 try:
                     result = generate_card_with_gemini(
                         api_key=api_key,
@@ -405,9 +411,9 @@ with col_input:
     st.divider()
     st.subheader("2. 文言の微調整")
     st.session_state.one_liner = st.text_area(
-        "一言コメント（25〜40文字目安・改行も反映されます）",
+        "商品説明文（40〜65文字目安・改行も反映されます）",
         value=st.session_state.one_liner,
-        height=85,
+        height=95,
     )
 
 with col_preview:
