@@ -1,7 +1,6 @@
 import html
 import math
 import os
-from typing import Literal
 
 from google import genai
 from google.genai import types
@@ -17,60 +16,10 @@ class CardPopContent(BaseModel):
     one_liner: str = Field(
         description=(
             "名刺サイズPOPに載せる一言コメント（24〜42文字以内）。"
-            "味の特徴・素材・食べ方がパッと伝わる自然な語り口。改行を1回入れて読みやすくしてよい。"
+            "味の特徴・素材・食べ方がパッと伝わる上品で自然な語り口。改行を1回入れて読みやすくしてよい。"
             "誇大表現や煽り文句（「至福」「絶対買い」など）は避ける。"
         )
     )
-    recommended_theme: Literal["classic", "seasonal", "craft", "warm"] = Field(
-        description=(
-            "商品の雰囲気に合う配色テーマ。"
-            "classic=定番・落ち着き（深緑）、"
-            "seasonal=旬・フレッシュ（茜色）、"
-            "craft=こだわり・和風（濃紺）、"
-            "warm=惣菜・おやつ・温かみ（焦げ茶）"
-        )
-    )
-
-
-# --- デザインテーマ定義 ---
-THEMES = {
-    "classic": {
-        "label": "深緑（定番・落ち着き）",
-        "bg": "#FAF9F5",
-        "border": "#2D4A3E",
-        "accent": "#2D4A3E",
-        "comment_bg": "#EEF3EF",
-        "text": "#1F2421",
-        "subtext": "#555B57",
-    },
-    "seasonal": {
-        "label": "茜色（季節・フレッシュ）",
-        "bg": "#FFFFFF",
-        "border": "#B84A39",
-        "accent": "#B84A39",
-        "comment_bg": "#FDF0EE",
-        "text": "#222222",
-        "subtext": "#5A5250",
-    },
-    "craft": {
-        "label": "濃紺（こだわり・和）",
-        "bg": "#F9FAFC",
-        "border": "#263859",
-        "accent": "#263859",
-        "comment_bg": "#EDF1F7",
-        "text": "#1D2430",
-        "subtext": "#4E5869",
-    },
-    "warm": {
-        "label": "焦げ茶（惣菜・おやつ）",
-        "bg": "#FDF9F3",
-        "border": "#7A4B2A",
-        "accent": "#7A4B2A",
-        "comment_bg": "#F5ECE0",
-        "text": "#2B2118",
-        "subtext": "#5C4B3B",
-    },
-}
 
 
 def get_server_api_key() -> str:
@@ -91,18 +40,18 @@ def generate_card_with_gemini(
     client = genai.Client(api_key=api_key)
 
     system_instruction = """
-あなたは地域密着型のこだわりスーパーマーケットの熟練売場担当者です。
+あなたは上質な食材を扱うこだわりスーパーマーケットの熟練売場担当者です。
 棚に差し込む「名刺サイズ（91mm×55mm）横書きPOP」に載せる【一言コメント】を作成してください。
 
 【ルール】
-- 文字数は24〜42文字以内。短く、ひと目で意味が入ってくること。
-- お客様にそっと伝えるような誠実で自然な日本語にすること。
+- 文字数は24〜42文字以内。短く、静かに魅力が伝わること。
+- お客様にそっと伝えるような誠実で上品な日本語にすること。
 - 大げさな宣伝文句（「絶品！」「至福の味わい」「大人気！」など）は使わないこと。
 - 「どんな味か」「何が良いか」「どう食べると美味しいか」のどれか1点に絞ること。
 """
 
     prompt = f"""
-以下の商品の名刺サイズPOP用「一言コメント」と「配色テーマ」を作成してください。
+以下の商品の名刺サイズPOP用「一言コメント」を作成してください。
 
 - 商品名: {product_name}
 - 商品の特徴・メモ:
@@ -123,37 +72,37 @@ def generate_card_with_gemini(
 
 
 def build_card_html(
-    theme_key: str,
     product_name: str,
     one_liner: str,
     base_price: int,
     tax_rate: int,
     print_count: int,
 ) -> str:
-    t = THEMES[theme_key]
     tax_included = math.floor(base_price * (1 + tax_rate / 100))
 
     e_name = html.escape(product_name)
     e_comment = html.escape(one_liner).replace("\n", "<br>")
 
     if len(product_name) <= 13:
-        name_size = "15pt"
+        name_size = "14.5pt"
     elif len(product_name) <= 19:
-        name_size = "13pt"
+        name_size = "12.5pt"
     else:
-        name_size = "11.5pt"
+        name_size = "11pt"
 
     single_card_markup = f"""
     <div class="biz-card">
-      <div class="card-top-bar"></div>
-      <div class="card-inner">
-        <div class="product-name" style="font-size: {name_size};">{e_name}</div>
-        <div class="comment-area">{e_comment}</div>
-        <div class="price-area">
-          <span class="price-label">本体</span>
-          <span class="price-main">{base_price:,}</span>
-          <span class="price-yen">円</span>
-          <span class="price-tax">（税込 {tax_included:,}円）</span>
+      <div class="outer-border">
+        <div class="inner-border">
+          <div class="product-name" style="font-size: {name_size};">{e_name}</div>
+          <div class="divider"></div>
+          <div class="comment-area">{e_comment}</div>
+          <div class="price-area">
+            <span class="price-label">本体</span>
+            <span class="price-main">{base_price:,}</span>
+            <span class="price-yen">円</span>
+            <span class="price-tax">（税込 {tax_included:,}円）</span>
+          </div>
         </div>
       </div>
     </div>
@@ -167,7 +116,7 @@ def build_card_html(
 <head>
 <meta charset="UTF-8">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500&family=Noto+Serif+JP:wght@600;700&display=swap');
 
   * {{
     box-sizing: border-box;
@@ -176,7 +125,7 @@ def build_card_html(
   }}
 
   body {{
-    background-color: #E5E7EB;
+    background-color: #EBEBEB;
     font-family: 'Noto Sans JP', sans-serif;
     padding: 16px;
     display: flex;
@@ -189,7 +138,7 @@ def build_card_html(
     max-width: 680px;
     background: #FFFFFF;
     padding: 12px 16px;
-    border-radius: 8px;
+    border-radius: 6px;
     box-shadow: 0 2px 6px rgba(0,0,0,0.08);
     display: flex;
     justify-content: space-between;
@@ -200,31 +149,32 @@ def build_card_html(
 
   .toolbar span {{
     font-size: 12.5px;
-    color: #374151;
-    line-height: 1.4;
+    color: #333333;
+    line-height: 1.45;
   }}
 
   .print-btn {{
-    background-color: {t["accent"]};
+    background-color: #111111;
     color: #FFFFFF;
     border: none;
     padding: 10px 18px;
-    font-size: 13.5px;
-    font-weight: 700;
-    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    border-radius: 4px;
     cursor: pointer;
     white-space: nowrap;
   }}
 
   .print-btn:hover {{
-    opacity: 0.9;
+    background-color: #333333;
   }}
 
   .preview-label {{
     font-size: 12px;
-    font-weight: 700;
-    color: #4B5563;
-    margin-bottom: 8px;
+    font-weight: 500;
+    color: #555555;
+    margin-bottom: 10px;
   }}
 
   /* 画面確認用（実寸の約1.35倍拡大表示） */
@@ -239,85 +189,100 @@ def build_card_html(
   .biz-card {{
     width: 91mm;
     height: 55mm;
-    background-color: {t["bg"]};
-    border: 0.35mm dashed #9CA3AF;
+    background-color: #FFFFFF;
+    border: 0.25mm dashed #BDBDBD; /* 切り取り線 */
+    padding: 2.4mm;
     display: flex;
-    flex-direction: column;
     overflow: hidden;
     position: relative;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.1);
   }}
 
-  .card-top-bar {{
-    height: 3.2mm;
+  /* 上品な二重枠線 */
+  .outer-border {{
     width: 100%;
-    background-color: {t["accent"]};
-    flex-shrink: 0;
+    height: 100%;
+    border: 0.45mm solid #1A1A1A;
+    padding: 0.8mm;
+    display: flex;
   }}
 
-  .card-inner {{
-    flex: 1;
-    padding: 3.2mm 4.5mm 3mm 4.5mm;
+  .inner-border {{
+    width: 100%;
+    height: 100%;
+    border: 0.18mm solid #1A1A1A;
+    padding: 3.2mm 4.6mm 2.8mm 4.6mm;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
   }}
 
   .product-name {{
+    font-family: 'Noto Serif JP', serif;
     font-weight: 700;
-    color: {t["text"]};
+    color: #111111;
+    letter-spacing: 0.04em;
     line-height: 1.25;
-    border-bottom: 0.4mm solid {t["border"]};
-    padding-bottom: 1.6mm;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }}
 
+  .divider {{
+    width: 100%;
+    height: 0.2mm;
+    background-color: #CCCCCC;
+    margin: 1.2mm 0 1.6mm 0;
+  }}
+
   .comment-area {{
-    background-color: {t["comment_bg"]};
-    border-left: 1mm solid {t["accent"]};
-    padding: 1.8mm 2.6mm;
-    font-size: 9.2pt;
-    font-weight: 500;
-    color: {t["text"]};
-    line-height: 1.42;
-    border-radius: 0.8mm;
-    margin: 1.5mm 0;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 8.8pt;
+    font-weight: 400;
+    color: #262626;
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+    flex-grow: 1;
+    display: flex;
+    align-items: center;
   }}
 
   .price-area {{
     display: flex;
     align-items: baseline;
     justify-content: flex-end;
-    color: {t["accent"]};
+    color: #111111;
     line-height: 1;
+    padding-top: 1mm;
   }}
 
   .price-label {{
-    font-size: 8pt;
-    font-weight: 700;
-    margin-right: 1.2mm;
-    color: {t["subtext"]};
+    font-size: 7.5pt;
+    font-weight: 500;
+    color: #555555;
+    margin-right: 1.4mm;
+    letter-spacing: 0.05em;
   }}
 
   .price-main {{
-    font-size: 21pt;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 20.5pt;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: 0.01em;
   }}
 
   .price-yen {{
-    font-size: 10pt;
-    font-weight: 700;
-    margin-left: 0.6mm;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 9.5pt;
+    font-weight: 600;
+    margin-left: 0.8mm;
   }}
 
   .price-tax {{
-    font-size: 8pt;
-    font-weight: 500;
-    color: {t["subtext"]};
-    margin-left: 1.5mm;
+    font-size: 7.5pt;
+    font-weight: 400;
+    color: #555555;
+    margin-left: 1.6mm;
   }}
 
   .print-sheet {{
@@ -359,8 +324,8 @@ def build_card_html(
 <body>
 
   <div class="toolbar">
-    <span>印刷するとA4用紙に名刺サイズ（91×55mm）が<b>{print_count}枚分</b>並びます。<br>※ 印刷設定の「倍率：100%」を選んでください。</span>
-    <button class="print-btn" onclick="window.print()">🖨️ 名刺サイズPOPを印刷 / PDF</button>
+    <span>印刷するとA4用紙に名刺サイズ（91×55mm）が<b>{print_count}枚分</b>並びます。<br>※ 印刷設定の「倍率：100%」を選択してください。</span>
+    <button class="print-btn" onclick="window.print()">🖨️ 白黒POPを印刷 / PDF</button>
   </div>
 
   <div class="preview-label">▼ 仕上がりプレビュー（実寸 91mm × 55mm の拡大表示）</div>
@@ -378,13 +343,10 @@ def build_card_html(
 
 
 # --- UI構築 ---
-st.title("🏷️ 名刺サイズ POP自動生成（91mm × 55mm 横書き）")
+st.title("🏷️ 名刺サイズ POP自動生成（白黒・91mm × 55mm）")
 
-if "card_data" not in st.session_state:
-    st.session_state.card_data = {
-        "one_liner": "美山の平飼い卵と牛乳だけで丁寧に蒸し上げた、やさしい甘さのプリンです。",
-        "theme": "classic",
-    }
+if "one_liner" not in st.session_state:
+    st.session_state.one_liner = "美山の平飼い卵と牛乳だけで丁寧に蒸し上げた、やさしい甘さのプリンです。"
 
 col_input, col_preview = st.columns([1, 1.25], gap="large")
 
@@ -435,39 +397,24 @@ with col_input:
                         product_name=product_name,
                         features=features,
                     )
-                    st.session_state.card_data = {
-                        "one_liner": result.one_liner,
-                        "theme": result.recommended_theme,
-                    }
+                    st.session_state.one_liner = result.one_liner
                     st.success("生成しました！下の欄でそのまま微調整できます。")
                 except Exception as e:
                     st.error(f"エラーが発生しました: {e}")
 
     st.divider()
-    st.subheader("2. 文言・色の微調整")
-
-    theme_keys = list(THEMES.keys())
-    current_idx = theme_keys.index(st.session_state.card_data["theme"])
-    selected_theme = st.selectbox(
-        "カラーライン",
-        options=theme_keys,
-        index=current_idx,
-        format_func=lambda k: THEMES[k]["label"],
-    )
-    st.session_state.card_data["theme"] = selected_theme
-
-    st.session_state.card_data["one_liner"] = st.text_area(
+    st.subheader("2. 文言の微調整")
+    st.session_state.one_liner = st.text_area(
         "一言コメント（25〜40文字目安・改行も反映されます）",
-        value=st.session_state.card_data["one_liner"],
-        height=80,
+        value=st.session_state.one_liner,
+        height=85,
     )
 
 with col_preview:
     st.subheader("3. プレビュー・印刷")
     card_html = build_card_html(
-        theme_key=st.session_state.card_data["theme"],
         product_name=product_name,
-        one_liner=st.session_state.card_data["one_liner"],
+        one_liner=st.session_state.one_liner,
         base_price=int(base_price),
         tax_rate=int(tax_rate),
         print_count=int(print_count),
