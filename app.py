@@ -76,7 +76,6 @@ def build_card_html(
     one_liner: str,
     base_price: int,
     tax_rate: int,
-    print_count: int,
 ) -> str:
     tax_included = math.floor(base_price * (1 + tax_rate / 100))
 
@@ -84,16 +83,15 @@ def build_card_html(
     e_comment = html.escape(one_liner).replace("\n", "<br>")
 
     if len(product_name) <= 13:
-        name_size = "14pt"
+        name_size = "14.5pt"
     elif len(product_name) <= 19:
-        name_size = "12pt"
+        name_size = "12.5pt"
     else:
-        name_size = "10.5pt"
+        name_size = "11pt"
 
-    # 文字数が増えた分、長文でも枠内に収まりやすいサイズ・行間に調整
     comment_size = "8.1pt" if len(one_liner) > 52 else "8.5pt"
 
-    single_card_markup = f"""
+    card_markup = f"""
     <div class="biz-card">
       <div class="outer-border">
         <div class="inner-border">
@@ -110,8 +108,6 @@ def build_card_html(
       </div>
     </div>
     """
-
-    sheet_cards = "\n".join([single_card_markup for _ in range(print_count)])
 
     return f"""
 <!DOCTYPE html>
@@ -182,7 +178,6 @@ def build_card_html(
 
   /* 画面確認用（実寸の約1.35倍拡大表示） */
   .screen-preview-wrap {{
-    margin-bottom: 24px;
     transform: scale(1.35);
     transform-origin: top center;
     height: 78mm;
@@ -193,7 +188,7 @@ def build_card_html(
     width: 91mm;
     height: 55mm;
     background-color: #FFFFFF;
-    border: 0.25mm dashed #BDBDBD; /* 切り取り線 */
+    border: 0.25mm dashed #BDBDBD;
     padding: 2.2mm;
     display: flex;
     overflow: hidden;
@@ -288,13 +283,9 @@ def build_card_html(
     margin-left: 1.6mm;
   }}
 
-  .print-sheet {{
-    display: none;
-  }}
-
   @page {{
     size: A4 portrait;
-    margin: 8mm;
+    margin: 12mm;
   }}
 
   @media print {{
@@ -304,17 +295,12 @@ def build_card_html(
       display: block;
     }}
     .toolbar,
-    .preview-label,
-    .screen-preview-wrap {{
+    .preview-label {{
       display: none !important;
     }}
-    .print-sheet {{
-      display: grid;
-      grid-template-columns: repeat(2, 91mm);
-      grid-auto-rows: 55mm;
-      gap: 0;
-      justify-content: center;
-      align-content: start;
+    .screen-preview-wrap {{
+      transform: none;
+      height: auto;
     }}
     .biz-card {{
       box-shadow: none;
@@ -327,17 +313,13 @@ def build_card_html(
 <body>
 
   <div class="toolbar">
-    <span>印刷するとA4用紙に名刺サイズ（91×55mm）が<b>{print_count}枚分</b>並びます。<br>※ 印刷設定の「倍率：100%」を選択してください。</span>
-    <button class="print-btn" onclick="window.print()">🖨️ 白黒POPを印刷 / PDF</button>
+    <span>名刺サイズ（91×55mm）を<b>1枚</b>印刷します。<br>※ 印刷設定の「倍率：100%」を選んでください。</span>
+    <button class="print-btn" onclick="window.print()">🖨️ 1枚印刷 / PDF</button>
   </div>
 
   <div class="preview-label">▼ 仕上がりプレビュー（実寸 91mm × 55mm の拡大表示）</div>
   <div class="screen-preview-wrap">
-    {single_card_markup}
-  </div>
-
-  <div class="print-sheet">
-    {sheet_cards}
+    {card_markup}
   </div>
 
 </body>
@@ -369,7 +351,7 @@ with col_input:
             height=105,
         )
 
-        p_col1, p_col2, p_col3 = st.columns([1.2, 1, 1])
+        p_col1, p_col2 = st.columns([1.3, 1])
         with p_col1:
             base_price = st.number_input(
                 "本体価格（税抜・円）",
@@ -380,8 +362,6 @@ with col_input:
             )
         with p_col2:
             tax_rate = st.selectbox("税率", options=[8, 10], index=0)
-        with p_col3:
-            print_count = st.selectbox("A4印刷枚数", options=[1, 2, 4, 6, 8, 10], index=5)
 
         submitted = st.form_submit_button(
             "✨ AIで商品説明文を作成",
@@ -423,6 +403,5 @@ with col_preview:
         one_liner=st.session_state.one_liner,
         base_price=int(base_price),
         tax_rate=int(tax_rate),
-        print_count=int(print_count),
     )
-    components.html(card_html, height=460, scrolling=False)
+    components.html(card_html, height=440, scrolling=False)
