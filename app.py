@@ -361,7 +361,7 @@ with col_input:
                 step=10,
             )
         with p_col2:
-            tax_rate = st.selectbox("税率", options=[8, 10], index=0)
+            tax_rate = st.selectbox("税率", options=[8, 10, 1], index=0)
 
         submitted = st.form_submit_button(
             "✨ AIで商品説明文を作成",
