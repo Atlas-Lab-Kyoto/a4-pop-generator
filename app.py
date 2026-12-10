@@ -76,11 +76,23 @@ def build_card_html(
     one_liner: str,
     base_price: int,
     tax_rate: int,
+    unit_value: float,
+    unit_label: str,
 ) -> str:
     tax_included = math.floor(base_price * (1 + tax_rate / 100))
 
     e_name = html.escape(product_name)
     e_comment = html.escape(one_liner).replace("\n", "<br>")
+
+    if unit_value > 0:
+        formatted_val = (
+            f"{int(unit_value):,}"
+            if float(unit_value).is_integer()
+            else f"{unit_value:g}"
+        )
+        e_unit = f"{formatted_val}{html.escape(unit_label)}"
+    else:
+        e_unit = ""
 
     if len(product_name) <= 13:
         name_size = "14.5pt"
@@ -98,11 +110,12 @@ def build_card_html(
           <div class="product-name" style="font-size: {name_size};">{e_name}</div>
           <div class="divider"></div>
           <div class="comment-area" style="font-size: {comment_size};">{e_comment}</div>
-          <div class="price-area">
-            <span class="price-label">本体</span>
-            <span class="price-main">{base_price:,}</span>
-            <span class="price-yen">円</span>
-            <span class="price-tax">（税込 {tax_included:,}円）</span>
+          <div class="bottom-row">
+            <div class="unit-area">{e_unit}</div>
+            <div class="price-area">
+              <span class="price-main">{tax_included:,}</span>
+              <span class="price-yen">円</span>
+            </div>
           </div>
         </div>
       </div>
@@ -245,26 +258,35 @@ def build_card_html(
     overflow: hidden;
   }}
 
+  .bottom-row {{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2mm;
+    padding-top: 1mm;
+  }}
+
+  .unit-area {{
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 9.5pt;
+    font-weight: 500;
+    color: #333333;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }}
+
   .price-area {{
     display: flex;
     align-items: baseline;
     justify-content: flex-end;
     color: #111111;
     line-height: 1;
-    padding-top: 1mm;
-  }}
-
-  .price-label {{
-    font-size: 7.5pt;
-    font-weight: 500;
-    color: #555555;
-    margin-right: 1.4mm;
-    letter-spacing: 0.05em;
+    margin-left: auto;
   }}
 
   .price-main {{
     font-family: 'Noto Serif JP', serif;
-    font-size: 20pt;
+    font-size: 20.5pt;
     font-weight: 700;
     letter-spacing: 0.01em;
   }}
@@ -274,13 +296,6 @@ def build_card_html(
     font-size: 9.5pt;
     font-weight: 600;
     margin-left: 0.8mm;
-  }}
-
-  .price-tax {{
-    font-size: 7.5pt;
-    font-weight: 400;
-    color: #555555;
-    margin-left: 1.6mm;
   }}
 
   @page {{
@@ -363,6 +378,22 @@ with col_input:
         with p_col2:
             tax_rate = st.selectbox("税率", options=[8, 10, 1], index=0)
 
+        u_col1, u_col2 = st.columns([1.3, 1])
+        with u_col1:
+            unit_value = st.number_input(
+                "内容量の数値（0なら非表示）",
+                min_value=0.0,
+                max_value=999999.0,
+                value=120.0,
+                step=10.0,
+            )
+        with u_col2:
+            unit_label = st.selectbox(
+                "単位",
+                options=["g", "ml", "袋", "個", "パック", "枚", "本"],
+                index=0,
+            )
+
         submitted = st.form_submit_button(
             "✨ AIで商品説明文を作成",
             use_container_width=True,
@@ -403,5 +434,7 @@ with col_preview:
         one_liner=st.session_state.one_liner,
         base_price=int(base_price),
         tax_rate=int(tax_rate),
+        unit_value=float(unit_value),
+        unit_label=unit_label,
     )
     components.html(card_html, height=440, scrolling=False)
