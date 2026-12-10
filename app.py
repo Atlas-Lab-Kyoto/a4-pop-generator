@@ -79,7 +79,7 @@ def build_card_html(
     unit_value: float,
     unit_label: str,
 ) -> str:
-    tax_included = math.floor(base_price * (1 + tax_rate / 100))
+    tax_included = math.ceil(round(base_price * (1 + tax_rate / 100), 6))
 
     e_name = html.escape(product_name)
     e_comment = html.escape(one_liner).replace("\n", "<br>")
